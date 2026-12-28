@@ -24,3 +24,14 @@ resume.pdf
 .coverage
 .pytest_cache/
 htmlcov/
+
+# Frontend and deployment artifacts
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/*.tsbuildinfo
+.env.*
+!.env.example
+frontend/.env*
+!frontend/.env.example
+frontend/next-env.d.ts

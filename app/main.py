@@ -1,5 +1,9 @@
 
 from typing import Any
+import os
+import logging
+from pypdf.errors import PdfReadError
+from app.career_service import resume_readiness, interview_preparation
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,7 +44,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -131,7 +135,7 @@ def analyze_job(request: JobRequest):
         return {"analysis": result}
 
     except Exception as e:
-        print("Job analysis error:", type(e).__name__, str(e))
+        logging.warning("Job analysis error: %s", type(e).__name__)
         raise HTTPException(
             status_code=503,
             detail="AI job analysis is temporarily unavailable.",
@@ -161,7 +165,7 @@ def analyze_resume_endpoint(file: UploadFile = File(...)):
         )
 
     try:
-        file_content = file.file.read()
+        file_content = file.file.read(max_file_size + 1)
 
         if len(file_content) > max_file_size:
             raise HTTPException(
@@ -193,9 +197,11 @@ def analyze_resume_endpoint(file: UploadFile = File(...)):
 
     except HTTPException:
         raise
+    except PdfReadError:
+        raise HTTPException(status_code=400, detail="Invalid or unreadable PDF.")
 
     except Exception as e:
-        print("Resume analysis error:", type(e).__name__, str(e))
+        logging.warning("Resume analysis error: %s", type(e).__name__)
         raise HTTPException(
             status_code=503,
             detail="AI resume analysis is temporarily unavailable.",
@@ -220,10 +226,14 @@ def match_resume(request: MatchRequest):
         )
 
         if result["missing_skills"]:
-            recommendations = generate_skill_recommendations(
-                result["missing_skills"],
-                request.job_analysis.get("job_title", "Unknown Role"),
-            )
+            try:
+                recommendations = generate_skill_recommendations(
+                    result["missing_required_skills"] + result["missing_preferred_skills"],
+                    request.job_analysis.get("job_title", "Unknown Role"),
+                )
+            except Exception:
+                # Matching is deterministic and remains useful if AI coaching fails.
+                recommendations = {"recommendations": [], "message": "Skill match calculated. AI learning guidance is temporarily unavailable."}
         else:
             recommendations = {
                 "recommendations": [],
@@ -234,8 +244,26 @@ def match_resume(request: MatchRequest):
         return result
 
     except Exception as e:
-        print("Matching error:", type(e).__name__, str(e))
+        logging.warning("Matching error: %s", type(e).__name__)
         raise HTTPException(
             status_code=500,
             detail="Resume matching failed.",
         )
+
+
+class ReadinessRequest(BaseModel):
+    resume_analysis: dict[str, Any]
+
+@app.post("/resume-readiness", tags=["Resume Analysis"])
+def readiness(request: ReadinessRequest):
+    return resume_readiness(request.resume_analysis)
+
+@app.post("/interview-prep", tags=["Resume Matching"])
+def interview(request: MatchRequest):
+    if not request.job_analysis or not request.resume_analysis:
+        raise HTTPException(status_code=400, detail="Analyze a job and resume first.")
+    try:
+        return interview_preparation(request.job_analysis, request.resume_analysis)
+    except Exception as exc:
+        logging.warning("Interview preparation error: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Interview preparation is temporarily unavailable.")

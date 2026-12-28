@@ -1,160 +1,105 @@
-# CareerLens AI 🚀
+# CareerLens AI
 
-**AI-Powered Job Description Analysis and Resume Matching Platform**
+A candidate-first, full-stack career intelligence workspace — FastAPI, Google Gemini, Next.js, React, TypeScript and PyPDF.
 
-CareerLens AI is a FastAPI-based application that uses Google Gemini to analyze job descriptions and resumes, identify technical skill gaps, calculate job-match scores, and generate personalized learning recommendations.
+## What you can do
 
-The goal is to help candidates understand job requirements and identify the skills they should focus on to improve their career opportunities.
+- **Job analysis:** extract required, preferred and soft skills, experience requirements and responsibilities.
+- **Resume analysis:** upload a text-based PDF (max 5 MB) and extract skills, projects, education and certifications.
+- **Skill matching:** normalized exact and evidence-based matches, gaps by priority and weighted scores.
+- **Resume readiness:** transparent, deterministic checklist of extracted skills, project evidence, education and measurable impact. Not a commercial ATS score.
+- **Learning plan:** AI-generated practical tasks for missing skills, prioritized by required vs preferred.
+- **Interview prep:** role-specific technical, project and behavioral questions with honest answer guidance.
+- **Workspace:** responsive light/dark dashboard, synthetic sample mode and exportable JSON analysis report. No resume data is persisted in browser storage or a database by the app.
 
-## ✨ Features
-
-- **Job Description Analysis** — Extract job titles, technical skills, responsibilities, keywords, and experience requirements.
-- **Resume Parsing** — Extract text from PDF resumes.
-- **AI-Powered Resume Analysis** — Identify programming languages, frameworks, Generative AI skills, projects, education, and certifications.
-- **Skill Classification** — Separate required technical skills, preferred technical skills, and soft skills.
-- **Resume-to-Job Matching** — Compare extracted resume skills with job requirements.
-- **Evidence-Based Matching** — Use resume content and project evidence to support skill matching.
-- **Match Score Calculation** — Calculate an overall match score using required and preferred skill matches.
-- **Skill Gap Identification** — Highlight missing required and preferred skills.
-- **Personalized Learning Recommendations** — Generate practical learning suggestions for identified skill gaps.
-
-## 🛠️ Tech Stack
-
-| Technology | Purpose |
-|---|---|
-| Python | Core application logic |
-| FastAPI | REST API development |
-| Google Gemini | AI-powered text analysis and recommendations |
-| Pydantic | Request validation and data models |
-| PyPDF | PDF text extraction |
-| python-dotenv | Environment variable management |
-| Uvicorn | ASGI application server |
-| Git & GitHub | Version control and source code hosting |
-
-## 🏗️ Project Structure
+## Architecture
 
 ```text
-careerlens-ai/
-├── app/
-│   ├── __init__.py
-│   ├── ai_service.py
-│   ├── config.py
-│   ├── main.py
-│   ├── matching_service.py
-│   └── resume_parser.py
-├── .gitignore
-├── README.md
-└── requirements.txt
+frontend/           Next.js App Router (static export supported)
+  app/              dashboard, theme, demo fixture, API integration
+app/
+  main.py           REST endpoints, upload limits and error responses
+  ai_service.py     Gemini JSON extraction and recommendations
+  matching_service.py normalization, evidence and weighted scoring
+  career_service.py readiness and interview guidance
+  resume_parser.py  text extraction from PDF
+  config.py         environment configuration
+tests/              unit and API integration tests
 ```
 
-## ⚙️ Getting Started
+Live requests go from the browser to FastAPI; Gemini is called exclusively by the backend. The public frontend configuration contains only the API URL, never credentials.
 
-### Prerequisites
+## Run locally on Windows (PowerShell)
 
-- Python 3.10 or a compatible newer version
-- Git
-- A Google Gemini API key
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/shivanshu6264/careerlens-ai.git
-cd careerlens-ai
-```
-
-### 2. Create a virtual environment
-
-**Windows PowerShell:**
+From the repository root:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-### 3. Install dependencies
-
-```bash
 python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+# Edit .env and set your own GEMINI_API_KEY (do not commit it).
+python -m uvicorn app.main:app --reload
 ```
 
-### 4. Configure environment variables
+In a separate terminal:
 
-Create a `.env` file in the project root:
-
-```env
-GEMINI_API_KEY=your_gemini_api_key_here
+```powershell
+cd frontend
+Copy-Item .env.example .env.local
+npm ci
+npm run dev
 ```
 
-Replace the placeholder with your own API key.
+Open http://localhost:3000. Swagger: http://127.0.0.1:8000/docs. For Linux/macOS use `source .venv/bin/activate` and `cp` instead. Node >= 20.9 and Python 3.12+ recommended. Ensure your Gemini account supports the model configured in `GEMINI_MODEL`.
 
-**Security:** Never commit your `.env` file or expose your API key in source code, screenshots, or public logs.
+For the review-only build using synthetic data, set `NEXT_PUBLIC_REVIEW_PREVIEW=true` before `npm run build`. Normal builds leave it false. `npm run start` serves the static export on port 3000. Sample mode never contacts Gemini or sends a PDF.
 
-### 5. Start the application
+## API
 
-```bash
-uvicorn app.main:app --reload
+| Method | Route | Input |
+| --- | --- | --- |
+| GET | /health | service health |
+| POST | /analyze-job | JSON: job_description |
+| POST | /analyze-resume | multipart: file (PDF) |
+| POST | /match-resume | JSON: job_analysis, resume_analysis |
+| POST | /resume-readiness | JSON: resume_analysis |
+| POST | /interview-prep | JSON: job_analysis, resume_analysis |
+
+Analysis endpoints return an `analysis` object; pass that inner object to matching, readiness and interview endpoints. Match recommendations are returned in `recommendations`. The deterministic score remains available even if AI recommendations fail.
+
+## Scoring and limitations
+
+When both categories exist, skill match = 70% × required coverage + 30% × preferred coverage. When only one category exists, that category receives the full weight. If no skills are specified, score is 0. Duplicate skills belong to required first. Word-boundary evidence matching is heuristic, not proof of proficiency; it may miss context or infer incorrectly. Missing skills mean not found in the parsed resume, not necessarily absent in a candidate's actual abilities.
+
+Resume content checks are weighted 30/30/15/25 and measure signals only, not ATS parsing, layout quality, authenticity, hiring decisions or guaranteed outcomes. Image-only resumes need OCR (not implemented). AI output may be inaccurate; review suggestions and provide only true qualifications. Live resumes go to the configured Gemini provider for processing. Do not upload private data without permission. Public production deployment will need auth, request limits and a privacy review.
+
+## Tests
+
+```powershell
+python -m pytest tests/ -v
+cd frontend
+npm run typecheck
+npm run build
 ```
 
-The API will be available at:
+Coverage: `python -m pytest --cov=app --cov-report=term-missing` after installing pytest-cov. Model calls are mocked in automated tests; real Gemini credentials are unnecessary. The workflow integration test uses an actual generated PDF and real scoring, with mocked model responses.
 
-- Base URL: `http://127.0.0.1:8000`
-- Interactive API documentation: `http://127.0.0.1:8000/docs`
-- Alternative API documentation: `http://127.0.0.1:8000/redoc`
-- Health check: `http://127.0.0.1:8000/health`
+## Product research
 
-## 🔌 API Endpoints
+Feature selection was informed by [Jobscan](https://www.jobscan.co/) (match reports), [Teal](https://www.tealhq.com/tool/cv-checker) (resume checks and skill gaps), and [Resume Worded](https://resumeworded.com/score) (actionable feedback). CareerLens keeps its own original design, scoring and workflow.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/` | Root endpoint |
-| GET | `/health` | Check application health |
-| POST | `/analyze-job` | Analyze a job description |
-| POST | `/analyze-resume` | Analyze an uploaded resume |
-| POST | `/match-resume` | Match resume analysis against job analysis |
+## Roadmap
 
-Use the interactive Swagger documentation at `/docs` to inspect request schemas and test the endpoints.
+- [x] Backend and dashboard
+- [x] Job / resume / skill matching integration
+- [x] Resume readiness, learning plan and interview prep
+- [x] Automated tests and build
+- [ ] User review and live Gemini verification
+- [ ] Docker containerization (intentionally deferred)
+- [ ] AWS deployment
+- [ ] Production security and testing
 
-## 🧠 How It Works
+## Author
 
-1. Submit a job description for analysis.
-2. Upload a resume in PDF format for text extraction and analysis.
-3. Extract and normalize relevant technical skills.
-4. Compare resume skills against required and preferred job skills.
-5. Calculate the match score and identify missing skills.
-6. Generate practical learning recommendations for the identified gaps.
-
-## 🔒 Security and Limitations
-
-- API credentials are loaded through environment variables.
-- Resume files and local configuration files are excluded through `.gitignore`.
-- Skill extraction and matching results depend on the quality of the input data.
-- AI-generated analysis and recommendations may require manual verification.
-- A match score is an estimate of skill alignment, not a guarantee of selection or interview shortlisting.
-
-## 🚀 Future Improvements
-
-- Automated unit and integration tests
-- More robust API error handling and file validation
-- Database-backed storage for job and resume analyses
-- Match-score evaluation against a curated test dataset
-- Logging, monitoring, and AI response quality evaluation
-- Frontend dashboard and live deployment
-
-## 👨‍💻 Author
-
-**Shivanshu Tiwari**
-
-- GitHub: [shivanshu6264](https://github.com/shivanshu6264)
-- LinkedIn: [shivanshu6264](https://www.linkedin.com/in/shivanshu6264/)
-- Portfolio: [shivanshu-seven.vercel.app](https://shivanshu-seven.vercel.app/)
-
----
-
-*Built with Python, FastAPI, and Google Gemini.*
-
-## 🧪 Running Tests
-
-Install project dependencies:
-
-```bash
-python -m pip install -r requirements.txt
+Shivanshu Tiwari — [GitHub](https://github.com/shivanshu6264) · [LinkedIn](https://www.linkedin.com/in/shivanshu6264/)

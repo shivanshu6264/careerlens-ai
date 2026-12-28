@@ -87,7 +87,7 @@ def test_extract_soft_skills_is_case_insensitive():
 
     result = extract_soft_skills(job_description)
 
-    assert result == ["Teamwork", "Leadership"] 
+    assert result == ["Teamwork", "Leadership"]
 
 def test_generate_json_success(mocker):
     mock_response = mocker.Mock()
@@ -106,8 +106,9 @@ def test_generate_json_success(mocker):
 
     mock_generate.assert_called_once_with(
         model="gemini-3.5-flash-lite",
-        contents="Analyze this job description"
-    )   
+        contents="Analyze this job description",
+        config=mocker.ANY
+    )
 
 def test_generate_json_retries_on_empty_response(mocker):
     mock_response = mocker.Mock()
@@ -133,7 +134,7 @@ def test_generate_json_retries_on_empty_response(mocker):
     assert mock_sleep.call_count == 2
 
     mock_sleep.assert_any_call(1)
-    mock_sleep.assert_any_call(2)     
+    mock_sleep.assert_any_call(2)
 
 def test_generate_json_retries_on_invalid_json(mocker):
     mock_response = mocker.Mock()
@@ -152,7 +153,7 @@ def test_generate_json_retries_on_invalid_json(mocker):
         generate_json("Analyze this job description")
 
     assert mock_generate.call_count == 3
-    assert mock_sleep.call_count == 2 
+    assert mock_sleep.call_count == 2
 
 def test_generate_json_succeeds_after_retry(mocker):
     failed_response = mocker.Mock()
@@ -181,7 +182,7 @@ def test_generate_json_succeeds_after_retry(mocker):
 
     assert mock_generate.call_count == 2
 
-    mock_sleep.assert_called_once_with(1)    
+    mock_sleep.assert_called_once_with(1)
 
 def test_generate_json_with_one_attempt(mocker):
     mock_generate = mocker.patch(
@@ -203,7 +204,7 @@ def test_generate_json_with_one_attempt(mocker):
         )
 
     mock_generate.assert_called_once()
-    mock_sleep.assert_not_called()   
+    mock_sleep.assert_not_called()
 
 def test_analyze_job_description(mocker):
     mock_result = {
@@ -236,7 +237,7 @@ def test_analyze_job_description(mocker):
         "Communication"
     ]
 
-    mock_generate.assert_called_once()   
+    mock_generate.assert_called_once()
 
 def test_analyze_resume(mocker):
     mock_result = {
@@ -268,7 +269,7 @@ def test_analyze_resume(mocker):
     mock_generate.assert_called_once()
 
     prompt = mock_generate.call_args[0][0]
-    assert resume_text in prompt            
+    assert resume_text in prompt
 
 def test_generate_skill_recommendations(mocker):
     mock_result = {
@@ -306,7 +307,7 @@ def test_generate_skill_recommendations(mocker):
     prompt = mock_generate.call_args[0][0]
 
     assert "Docker" in prompt
-    assert "Python Developer" in prompt  
+    assert "Python Developer" in prompt
 
 def test_generate_skill_recommendations_with_no_missing_skills(mocker):
     mock_generate = mocker.patch(
@@ -323,7 +324,7 @@ def test_generate_skill_recommendations_with_no_missing_skills(mocker):
         "message": "No major technical skill gaps were identified."
     }
 
-    mock_generate.assert_not_called()   
+    mock_generate.assert_not_called()
 
 def test_analyze_job_description_without_soft_skills(mocker):
     mock_result = {
@@ -349,7 +350,7 @@ def test_analyze_job_description_without_soft_skills(mocker):
 
     result = analyze_job_description(job_description)
 
-    assert result["soft_skills"] == []    
+    assert result["soft_skills"] == []
 
 def test_extract_soft_skills_does_not_return_duplicates():
     job_description = """
@@ -360,4 +361,4 @@ def test_extract_soft_skills_does_not_return_duplicates():
     result = extract_soft_skills(job_description)
 
     assert result == ["Communication"]
-    assert len(result) == len(set(result))       
+    assert len(result) == len(set(result))

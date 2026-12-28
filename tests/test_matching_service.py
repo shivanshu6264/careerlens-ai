@@ -49,7 +49,7 @@ def test_collect_resume_skills():
         "LangChain",
         "PostgreSQL",
         "Docker"
-    ]    
+    ]
 
 def test_collect_resume_skills_handles_invalid_categories():
     resume_analysis = {
@@ -61,7 +61,7 @@ def test_collect_resume_skills_handles_invalid_categories():
 
     result = collect_resume_skills(resume_analysis)
 
-    assert result == ["Python", "MySQL"] 
+    assert result == ["Python", "MySQL"]
 
 
 def test_collect_resume_evidence():
@@ -117,7 +117,7 @@ def test_collect_resume_evidence():
         (
             "python",
             "developed a python application",
-            False
+            True
         ),
         (
             "unknown skill",
@@ -127,7 +127,7 @@ def test_collect_resume_evidence():
     ]
 )
 def test_skill_supported_by_evidence(skill, evidence, expected):
-    assert skill_supported_by_evidence(skill, evidence) is expected  
+    assert skill_supported_by_evidence(skill, evidence) is expected
 
 def test_calculate_skill_match_basic():
     job_analysis = {
@@ -159,7 +159,7 @@ def test_calculate_skill_match_basic():
     assert result["missing_skills"] == [
         "aws",
         "docker"
-    ]     
+    ]
 
 def test_calculate_skill_match_uses_resume_evidence():
     job_analysis = {
@@ -194,7 +194,7 @@ def test_calculate_skill_match_uses_resume_evidence():
     "vector databases"
     ]
 
-    assert result["match_score"] == 70     
+    assert result["match_score"] == 100
 
 def test_calculate_skill_match_uses_technical_skills_fallback():
     job_analysis = {
@@ -215,7 +215,7 @@ def test_calculate_skill_match_uses_technical_skills_fallback():
 
     assert result["required_skill_match"] == 50
     assert result["preferred_skill_match"] == 0
-    assert result["match_score"] == 35
+    assert result["match_score"] == 50
 
     assert result["matched_skills"] == ["python"]
     assert result["missing_skills"] == ["fastapi"]
@@ -240,7 +240,7 @@ def test_calculate_skill_match_with_empty_job_requirements():
     assert result["preferred_skill_match"] == 0
 
     assert result["matched_skills"] == []
-    assert result["missing_skills"] == []   
+    assert result["missing_skills"] == []
 
 def test_calculate_skill_match_with_all_skills_matched():
     job_analysis = {
@@ -268,4 +268,4 @@ def test_calculate_skill_match_with_all_skills_matched():
         "fastapi",
         "postgresql",
         "python"
-    ]         
+    ]

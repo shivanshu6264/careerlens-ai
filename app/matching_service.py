@@ -1,3 +1,5 @@
+import re
+
 SKILL_ALIASES = {
 
     # =========================
@@ -191,7 +193,9 @@ def collect_resume_evidence(resume_analysis):
             for item in value:
                 extract_text(item)
 
-    extract_text(resume_analysis)
+    for key, value in resume_analysis.items():
+        if key not in {"candidate_name", "soft_skills"}:
+            extract_text(value)
 
     return " ".join(evidence).lower()
 
@@ -206,7 +210,7 @@ def skill_supported_by_evidence(skill, evidence):
         ],
         "vector embeddings": [
             "vector embeddings",
-            "vector embedding"
+            "vector embedding", "embeddings", "embedding"
         ],
         "embeddings": [
             "embedding",
@@ -236,12 +240,17 @@ def skill_supported_by_evidence(skill, evidence):
         ]
     }
 
-    patterns = evidence_rules.get(skill, [])
-
-    return any(
-        pattern in evidence
-        for pattern in patterns
-    )
+    # Exact word boundaries prevent RAG matching "storage" or Git matching GitHub.
+    patterns = evidence_rules.get(skill, [skill])
+    for pattern in patterns:
+        if not pattern:
+            continue
+        for match in re.finditer(r"(?<![\w])" + re.escape(pattern) + r"(?![\w])", evidence, re.I):
+            prefix = evidence[max(0, match.start() - 35):match.start()]
+            if re.search(r"(?:no experience (?:with|in)|not familiar with|never used|learning)\s*$", prefix, re.I):
+                continue
+            return True
+    return False
 
 def calculate_skill_match(
     job_analysis,
@@ -297,21 +306,9 @@ def calculate_skill_match(
     # Normalize
     # =========================
 
-    normalized_required_skills = {
+    normalized_required_skills = {normalize_skill(skill) for skill in required_skills if isinstance(skill, str) and skill.strip()} if isinstance(required_skills, list) else set()
 
-        normalize_skill(skill)
-
-        for skill in required_skills
-
-    }
-
-    normalized_preferred_skills = {
-
-        normalize_skill(skill)
-
-        for skill in preferred_skills
-
-    }
+    normalized_preferred_skills = ({normalize_skill(skill) for skill in preferred_skills if isinstance(skill, str) and skill.strip()} if isinstance(preferred_skills, list) else set()) - normalized_required_skills
 
     normalized_resume_skills = {
 
@@ -412,47 +409,13 @@ def calculate_skill_match(
 
     )
 
-    # =========================
-    # Weighted Score
-    # =========================
-
-    if len(normalized_required_skills) > 0:
-
-        required_score = (
-
-            len(matched_required_skills)
-            /
-            len(normalized_required_skills)
-
-        ) * 70
-
+    # Redistribute unavailable category weights rather than capping a perfect match.
+    required_rate = len(matched_required_skills) / len(normalized_required_skills) if normalized_required_skills else 0
+    preferred_rate = len(matched_preferred_skills) / len(normalized_preferred_skills) if normalized_preferred_skills else 0
+    if normalized_required_skills and normalized_preferred_skills:
+        match_score = round(required_rate * 70 + preferred_rate * 30)
     else:
-
-        required_score = 0
-
-    if len(normalized_preferred_skills) > 0:
-
-        preferred_score = (
-
-            len(matched_preferred_skills)
-            /
-            len(normalized_preferred_skills)
-
-        ) * 30
-
-    else:
-
-        preferred_score = 0
-
-    # =========================
-    # Final Score
-    # =========================
-
-    match_score = round(
-        required_score
-        +
-        preferred_score
-    )
+        match_score = round((required_rate + preferred_rate) * 100)
 
     # =========================
     # All Matched Skills
