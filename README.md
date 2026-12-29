@@ -239,6 +239,8 @@ Resume readiness uses four weighted checks (30/30/15/25). The score measures sig
 
 ## Testing
 
+The containerization revision passed **76 backend tests (94% statement coverage)**, frontend type checking and the static production build. The container build and smoke test also passed on [GitHub Actions](https://github.com/shivanshu6264/careerlens-ai/actions/runs/52498983683).
+
 Run the backend unit and API integration tests without real credentials:
 
 ```powershell
@@ -286,7 +288,7 @@ The **Docker smoke test** workflow in GitHub Actions runs these build and HTTP c
 - [x] Resume matching, readiness, learning plan and interview preparation
 - [x] Automated backend tests and frontend build configuration
 - [x] Dockerfiles and Docker Compose configuration
-- [ ] Verify the built containers on a Docker-enabled runner
+- [x] Verify the built containers on a Docker-enabled runner
 - [ ] Live Gemini verification with a configured credential
 - [ ] Optional cloud deployment and production testing
 
