@@ -1,0 +1,12 @@
+# The static build needs only these inputs.
+**
+!Dockerfile
+!nginx.conf
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!app/
+!app/**
+app/**/.env*
+app/**/*.pdf

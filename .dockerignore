@@ -1,0 +1,10 @@
+# All files excluded, except the backend runtime inputs.
+**
+!Dockerfile
+!requirements-runtime.txt
+!app/
+!app/**
+app/**/__pycache__/
+app/**/*.py[cod]
+app/**/*.pdf
+app/**/.env*
